@@ -4,6 +4,8 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	// Reuse the repo-root .env (DATABASE_URL, CLERK_SECRET_KEY, VITE_CLERK_PUBLISHABLE_KEY)
+	envDir: '../..',
 	plugins: [
 		tailwindcss(),
 		sveltekit({
