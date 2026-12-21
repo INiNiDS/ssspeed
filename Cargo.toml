@@ -1,0 +1,10 @@
+[package]
+name = "ssspeed"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = "0.8.9"
+tokio = {version = "1.55.0", features = ["full"]}
+tower-http = {version = "0.7.1", features = ["cors"]}
+sqlx = {version = "0.9.1", features = ["runtime-tokio", "sqlite", "derive"]}
