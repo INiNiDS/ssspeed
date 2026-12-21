@@ -1,11 +1,13 @@
 use std::env;
 use std::str::FromStr;
 use std::time::Duration;
-use axum::extract::{Query, State};
+use axum::body::Body;
+use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{header, HeaderMap, Method, StatusCode, HeaderValue};
 use axum::response::{IntoResponse, Response};
 use axum::Router;
 use bytes::Bytes;
+use futures_util::StreamExt;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
@@ -42,6 +44,8 @@ async fn main() -> color_eyre::Result<()> {
     let state = AppState {pool, buf: Bytes::from(raw) };
     let router = Router::new()
         .route("/download/", axum::routing::get(download))
+        .route("/upload/", axum::routing::post(upload))
+        .layer(DefaultBodyLimit::disable())
         .layer(
             CorsLayer::new()
                 .allow_origin(Any)
@@ -73,4 +77,25 @@ async fn download(
 
     let chunk = state.buf.slice(..size);
     (StatusCode::OK, header, chunk).into_response()
+}
+
+async fn upload(body: Body) -> Response {
+    let mut stream = body.into_data_stream();
+    let mut total = 0;
+
+    let mut header = HeaderMap::new();
+    header.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    header.insert("timing-allow-origin", HeaderValue::from_static("*"));
+
+    while let Some(chunk) = stream.next().await { // Modern rust is majestic
+        let Ok(bytes) = chunk else {
+            return StatusCode::BAD_REQUEST.into_response()
+        };
+
+        total += bytes.len();
+        if total > 50_000_000 {
+            return StatusCode::PAYLOAD_TOO_LARGE.into_response()
+        }
+    }
+    (StatusCode::OK, header, ()).into_response()
 }
