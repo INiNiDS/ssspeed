@@ -10,3 +10,6 @@ tower-http = {version = "0.7.1", features = ["cors"]}
 sqlx = {version = "0.9.1", features = ["runtime-tokio", "sqlite", "derive"]}
 dotenvy = "0.15.7"
 color-eyre = "0.6.5"
+rand = "0.10.5"
+bytes = "1.12.2"
+serde = {version = "1.0.230", features = ["derive"]}

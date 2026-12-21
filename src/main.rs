@@ -1,14 +1,25 @@
 use std::env;
 use std::str::FromStr;
 use std::time::Duration;
-use axum::http::{Method, StatusCode};
+use axum::extract::{Query, State};
+use axum::http::{header, HeaderMap, Method, StatusCode, HeaderValue};
+use axum::response::{IntoResponse, Response};
 use axum::Router;
+use bytes::Bytes;
+use rand::Rng;
+use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{Pool, Sqlite};
 use tower_http::cors::{Any, CorsLayer};
 
-struct AppState {
-    pool: Pool<Sqlite>
+#[derive(Clone)]
+pub struct AppState {
+    pool: Pool<Sqlite>,
+    pub buf: Bytes
+}
+#[derive(Serialize, Deserialize, Debug)]
+pub struct DownloadQuery {
+    pub bytes: Option<usize>
 }
 
 #[tokio::main]
@@ -25,15 +36,19 @@ async fn main() -> color_eyre::Result<()> {
     let pool = SqlitePoolOptions::new().max_connections(5).connect_with(options).await?;
     sqlx::migrate!("./migrations").run(&pool).await?;
 
-    let state = AppState {pool};
+    let mut raw = vec![0u8; 10_000_000];
+    rand::rng().fill_bytes(&mut raw);
+
+    let state = AppState {pool, buf: Bytes::from(raw) };
     let router = Router::new()
-        .route("/something", axum::routing::get(something))
+        .route("/download/", axum::routing::get(download))
         .layer(
             CorsLayer::new()
                 .allow_origin(Any)
                 .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
                 .allow_headers(Any)
-        );
+        )
+        .with_state(state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:7645").await?;
     axum::serve(listener,router).await?;
@@ -41,6 +56,21 @@ async fn main() -> color_eyre::Result<()> {
     Ok(())
 }
 
-async fn something() -> Result<String, StatusCode> {
-    Ok("Something".to_string())
+
+async fn download(
+    State(state): State<AppState>,
+    Query(q): Query<DownloadQuery>
+) -> Response {
+    let size = q.bytes.unwrap_or(0).min(50_000_000);
+    let mut header = HeaderMap::new();
+    header.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/octet-stream"));
+    header.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    header.insert("timing-allow-origin", HeaderValue::from_static("*"));
+
+    if size == 0 {
+        return (StatusCode::OK, header, ()).into_response();
+    }
+
+    let chunk = state.buf.slice(..size);
+    (StatusCode::OK, header, chunk).into_response()
 }
