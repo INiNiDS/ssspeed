@@ -43,8 +43,8 @@ async fn main() -> color_eyre::Result<()> {
 
     let state = AppState {pool, buf: Bytes::from(raw) };
     let router = Router::new()
-        .route("/download/", axum::routing::get(download))
-        .route("/upload/", axum::routing::post(upload))
+        .route("/download", axum::routing::get(download))
+        .route("/upload", axum::routing::post(upload))
         .layer(DefaultBodyLimit::disable())
         .layer(
             CorsLayer::new()
