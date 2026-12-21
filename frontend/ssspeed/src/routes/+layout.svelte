@@ -6,6 +6,8 @@
 	import '@hackclub/components'
 
 	let { children }: LayoutProps = $props();
+
+	export const ssr = false;
 </script>
 
 <svelte:head>
