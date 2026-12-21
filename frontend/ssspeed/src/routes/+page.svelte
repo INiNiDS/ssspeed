@@ -187,8 +187,72 @@
 
     function fmtMs(v: number | null): string {
         if (v == null) return '—';
-        return v.toFixed(1);
+        return v >= 100 ? v.toFixed(0) : v.toFixed(1);
     }
+
+    // Final cards: keep big values inside the frame by widening the unit
+    // (1200 Mbit/s -> "1.20 Gbit/s") and dropping decimals as numbers grow.
+    function fmtSpeedParts(v: number | null): { text: string; unit: string } {
+        if (v == null) return { text: '—', unit: 'Mbit/s' };
+        if (v >= 1000) return { text: (v / 1000).toFixed(2), unit: 'Gbit/s' };
+        if (v >= 100) return { text: v.toFixed(0), unit: 'Mbit/s' };
+        if (v >= 10) return { text: v.toFixed(1), unit: 'Mbit/s' };
+        return { text: v.toFixed(2), unit: 'Mbit/s' };
+    }
+
+    // --- Personal bests (backend, per Clerk user) --------------------------
+    // POST /result compares the finished run against best_results on the
+    // server and returns which metrics just became new records (BEST badges).
+    // The first run only sets the baseline: all flags false.
+    type MetricVals = { download: number | null; upload: number | null; ping: number | null; jitter: number | null };
+    let bestFlags = $state({ download: false, upload: false, ping: false, jitter: false });
+    let allBest = $state(false);
+
+    async function evaluateBests(vals: MetricVals) {
+        try {
+            const token = await getToken();
+            if (!token) return;
+            const res = await fetch(`${API_BASE}/result`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    download_mbps: vals.download,
+                    upload_mbps: vals.upload,
+                    ping_ms: vals.ping,
+                    jitter_ms: vals.jitter
+                })
+            });
+            if (!res.ok) return;
+            const data = await res.json().catch(() => null);
+            if (data?.flags) {
+                bestFlags = {
+                    download: !!data.flags.download,
+                    upload: !!data.flags.upload,
+                    ping: !!data.flags.ping,
+                    jitter: !!data.flags.jitter
+                };
+                allBest = !!data.all_best;
+            }
+        } catch { /* badges are cosmetic; ignore */ }
+    }
+
+    function gaugePoint(cx: number, cy: number, r: number, deg: number) {
+        const a = (deg * Math.PI) / 180;
+        return { x: cx + r * Math.sin(a), y: cy - r * Math.cos(a) };
+    }
+    function gaugeArc(cx: number, cy: number, r: number, a1: number, a2: number): string {
+        const p1 = gaugePoint(cx, cy, r, a1);
+        const p2 = gaugePoint(cx, cy, r, a2);
+        return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A ${r} ${r} 0 ${(a2 - a1) > 180 ? 1 : 0} 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    const GAUGE_TICKS = Array.from({ length: 13 }, (_, i) => i * 20).map((v) => {
+        const ang = -120 + v;
+        const major = v % 60 === 0;
+        const inner = gaugePoint(130, 118, major ? 84 : 88, ang);
+        const outer = gaugePoint(130, 118, 96, ang);
+        const label = gaugePoint(130, 118, 68, ang);
+        return { v, x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y, lx: label.x, ly: label.y, major };
+    });
 
     function phaseStatus(type: string): string {
         if (type === 'latency') return 'Checking ping…';
@@ -243,6 +307,8 @@
         displayDownload = 0;
         displayUpload = 0;
         jitterPhase = 'wait';
+        bestFlags = { download: false, upload: false, ping: false, jitter: false };
+        allBest = false;
         enterStage('ping');
 
         const engine = new SpeedTest({
@@ -280,6 +346,7 @@
             jitter = s.jitter ?? jitter;
             download = s.download != null ? s.download / 1_000_000 : download;
             upload = s.upload != null ? s.upload / 1_000_000 : upload;
+            void evaluateBests({ download, upload, ping, jitter });
             activePhase = null;
             status = 'Ready';
             step = 'finished';
@@ -431,6 +498,47 @@
     </div>
 {/snippet}
 
+{#snippet finalCard(title: string, text: string, unit: string, best: boolean)}
+    <hc-section tone="wash" compact class="final-card relative block min-w-0 rounded-xl border-2 p-3 {best ? 'final-best' : ''}">
+        {#if best}
+            <span class="best-badge">BEST</span>
+        {/if}
+        <div class="kicker">{title}</div>
+        <div class="final-value font-tektur">
+            <span>{text}</span><span class="unit">{unit}</span>
+        </div>
+    </hc-section>
+{/snippet}
+
+{#snippet speedometer()}
+    <div class="gauge-wrap anim-card is-active w-full p-4 text-center">
+        <div class="kicker">All 4 results are personal bests</div>
+        <svg class="gauge-svg mx-auto" viewBox="0 0 260 175" role="img" aria-label="Speedometer breaking past maximum">
+            <path d={gaugeArc(130, 118, 96, -120, 120)} fill="none" stroke="#26272e" stroke-width="10" stroke-linecap="round"/>
+            <path d={gaugeArc(130, 118, 96, 84, 120)} fill="none" stroke="#e10600" stroke-width="10" stroke-linecap="round"/>
+            {#each GAUGE_TICKS as tick}
+                <line x1={tick.x1} y1={tick.y1} x2={tick.x2} y2={tick.y2} stroke={tick.major ? '#e5e7eb' : '#6b7280'} stroke-width={tick.major ? 2.5 : 1.5}/>
+                {#if tick.major}
+                    <text x={tick.lx} y={tick.ly} fill="#fca5a5" font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="middle">{tick.v}{tick.v === 240 ? '+' : ''}</text>
+                {/if}
+            {/each}
+            <g class="needle-sweep">
+                <g class="needle-tremble">
+                    <path d="M126 118 L130 34 L134 118 Z" fill="#ff2e3e"/>
+                </g>
+            </g>
+            <circle cx="130" cy="118" r="9" fill="#111114" stroke="#e10600" stroke-width="2.5"/>
+            <g class="cracks" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.6" stroke-linejoin="round">
+                <path d="M133 115 L112 86 L124 64 L98 36"/>
+                <path d="M135 113 L166 88 L156 58 L190 26"/>
+                <path d="M137 120 L182 116 L216 104"/>
+                <path d="M130 112 L128 74 L114 48"/>
+            </g>
+        </svg>
+        <div class="font-tektur text-lg font-bold tracking-widest text-red-400">240+ MAXED OUT</div>
+    </div>
+{/snippet}
+
 <div class="flex min-h-screen flex-col bg-[#171a21] text-white gap-4">
     <hc-section tone="grid">
         <div class="flex min-h-screen flex-col justify-between">
@@ -461,11 +569,17 @@
                         {:else if stage === 'upload'}
                             {@render flaskCard('Upload', displayUpload, activePhase === 'upload', true, 'up')}
                         {:else if stage === 'summary'}
-                            <div class="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
-                                {@render flaskCard('Download', download, false, false, 'down')}
-                                {@render flaskCard('Upload', upload, false, false, 'up')}
-                                {@render roadCard('Ping', ping, ping, false, false, PING_REF_MS, false)}
-                                {@render roadCard('Jitter', jitter, jitter, false, false, JITTER_REF_MS, true)}
+                            <!-- Final: plain result cards (animations live only during the test) -->
+                            <div class="flex w-full flex-col items-center gap-4">
+                                {#if allBest}
+                                    {@render speedometer()}
+                                {/if}
+                                <div class="grid w-full max-w-lg grid-cols-2 gap-3">
+                                    {@render finalCard('Download', fmtSpeedParts(download).text, fmtSpeedParts(download).unit, bestFlags.download)}
+                                    {@render finalCard('Upload', fmtSpeedParts(upload).text, fmtSpeedParts(upload).unit, bestFlags.upload)}
+                                    {@render finalCard('Ping', fmtMs(ping), 'ms', bestFlags.ping)}
+                                    {@render finalCard('Jitter', fmtMs(jitter), 'ms', bestFlags.jitter)}
+                                </div>
                             </div>
                         {/if}
                     </div>
@@ -821,11 +935,108 @@
         filter: drop-shadow(0 0 5px rgba(255, 46, 62, 0.9));
     }
 
+    /* --- Final result cards + BEST ------------------------------------- */
+    .final-card {
+        border-color: #4b5563;
+    }
+    .final-card.final-best {
+        border-color: #e10600;
+        box-shadow: 0 0 0 1px rgba(225, 6, 0, 0.55), 0 10px 34px rgba(225, 6, 0, 0.28);
+    }
+    .best-badge {
+        position: absolute;
+        top: -11px;
+        right: 10px;
+        border-radius: 999px;
+        background: #e10600;
+        color: #fff;
+        padding: 2px 10px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        box-shadow: 0 4px 14px rgba(225, 6, 0, 0.5);
+    }
+    .final-value {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 0.35rem;
+        white-space: nowrap;
+        font-size: clamp(1.35rem, 6vw, 2rem);
+        font-weight: 700;
+        line-height: 1.2;
+        color: #fff;
+    }
+    .final-value .unit {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #ef4444;
+    }
+    .final-card .kicker {
+        text-align: center;
+    }
+
+    /* --- All-best speedometer: needle punches past the end of the dial -- */
+    .gauge-svg {
+        width: 280px;
+        max-width: 100%;
+        height: auto;
+        overflow: visible;
+    }
+    .needle-sweep,
+    .needle-tremble {
+        transform-box: view-box;
+        transform-origin: 130px 118px;
+    }
+    .needle-sweep {
+        animation: needle-break 1.6s cubic-bezier(0.25, 0.8, 0.35, 1) forwards;
+    }
+    @keyframes needle-break {
+        0% { transform: rotate(-120deg); }
+        38% { transform: rotate(72deg); }
+        55% { transform: rotate(118deg); }
+        68% { transform: rotate(143deg); }
+        78% { transform: rotate(127deg); }
+        88% { transform: rotate(138deg); }
+        100% { transform: rotate(131deg); }
+    }
+    .needle-tremble {
+        animation: needle-tremble 0.14s ease-in-out 1.6s infinite alternate;
+    }
+    @keyframes needle-tremble {
+        from { transform: rotate(-1.8deg); }
+        to { transform: rotate(1.8deg); }
+    }
+    .cracks {
+        opacity: 0;
+        animation: crack-in 0.25s ease-out 1.05s forwards;
+    }
+    @keyframes crack-in {
+        to { opacity: 1; }
+    }
+    .gauge-wrap {
+        animation: gauge-shake 0.5s ease-out 1.05s;
+    }
+    @keyframes gauge-shake {
+        0% { transform: translate(0, 0) rotate(0deg); }
+        25% { transform: translate(2px, -1px) rotate(0.4deg); }
+        50% { transform: translate(-3px, 1px) rotate(-0.5deg); }
+        75% { transform: translate(2px, 0) rotate(0.2deg); }
+        100% { transform: translate(0, 0) rotate(0deg); }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .wave-move, .is-live .bubble, .is-driving .dashes, .is-looping .car-wrap,
         .is-driving .car-svg, .is-jittery.is-driving .car-svg, .is-driving .wheel,
-        .is-stopped .remaining, .live-dot {
+        .is-stopped .remaining, .live-dot, .needle-sweep, .needle-tremble, .gauge-wrap {
             animation: none !important;
+        }
+        .cracks {
+            opacity: 0.85;
+            animation: none;
+        }
+        .needle-sweep {
+            transform: rotate(131deg);
         }
     }
 </style>
