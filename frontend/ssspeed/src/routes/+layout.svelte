@@ -2,6 +2,8 @@
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
+	import '@hackclub/css-base';
+	import '@hackclub/components'
 
 	let { children }: LayoutProps = $props();
 </script>
