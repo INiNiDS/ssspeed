@@ -62,40 +62,72 @@
 </script>
 
 <div class="min-h-screen flex flex-col bg-[#171a21] text-white">
+    <hc-section tone="grid" class="flex flex-col min-h-screen justify-between">
+        <header class="flex justify-center items-center p-4">
+            <h1 class="text-base font-bold">Ssspeed</h1>
+        </header>
 
-    <header class="flex justify-center items-center p-4">
-        <h1 class="text-base font-bold">Ssspeed</h1>
-    </header>
+        <main class="flex-1 flex items-center justify-center gap-4">
+            <div class="flex flex-col items-center">
+                <h2 class="text-xl">{status}</h2>
 
-    <main class="flex-1 flex items-center justify-center gap-4">
-        <div class="flex flex-col items-center">
-            {status}
+                {#if error != null}
+                    {error}
+                {/if}
+                {#if step == 'idle'}
+                    <hc-button class="p-3" onclick={start}>Start</hc-button>
+                {:else if step == 'measuring'}
 
-            {#if error != null}
-                {error}
-            {/if}
-            {#if step == 'idle'}
-                <hc-button class="p-3" onclick={start}>Start</hc-button>
-            {:else if step == 'measuring'}
-                <div class="flex flex-col items-center justify-center gap-4">
-                    Download is {download}
-                    Upload is {upload}
-                    Jitter is {jitter}
-                    Ping is {ping}
-                </div>
-            {:else}
-                <div class="flex flex-col items-center justify-center gap-4">
-                    Download is {download}
-                    Upload is {upload}
-                    Jitter is {jitter}
-                    Ping is {ping}
-                </div>
-                <hc-button class="p-3" onclick={start}>Rerun</hc-button>
-            {/if}
-        </div>
-    </main>
+                {:else}
+                    <div class="grid grid-cols-2 gap-3 w-full max-w-sm my-6 px-2">
+                        <hc-section tone="wash" compact class="p-2 rounded-xl border-2 border-gray-500 flex">
 
-    <footer class="flex justify-center items-center bg-[#0f1012] p-3 text-sm">
-        Ssspeed. All rights reserved.
-    </footer>
+                            <hc-kicker>Download is</hc-kicker>
+                            <hc-heading class="font-tektur">
+                                <div class="text-white font-tektur font-bold justify-center flex">
+                                    <span>{download.toFixed(2)}</span>
+                                    <span class="text-sm">Mbit/s</span>
+                                </div>
+                            </hc-heading>
+                        </hc-section>
+                        <hc-section tone="wash" compact class="p-2 rounded-xl border-2 border-gray-500 flex">
+
+                            <hc-kicker>Upload is</hc-kicker>
+                            <hc-heading class="font-tektur">
+                                <div class="text-white font-tektur font-bold justify-center flex">
+                                    <span>{upload.toFixed(2)}</span>
+                                    <span class="text-sm">Mbit/s</span>
+                                </div>
+                            </hc-heading>
+                        </hc-section>
+                        <hc-section tone="wash" compact class="p-2 rounded-xl border-2 border-gray-500 flex">
+
+                            <hc-kicker>Ping is</hc-kicker>
+                            <hc-heading class="font-tektur">
+                                <div class="text-white font-tektur font-bold justify-center flex">
+                                    <span>{ping.toFixed(2)}</span>
+                                    <span class="text-sm">Mbit/s</span>
+                                </div>
+                            </hc-heading>
+                        </hc-section>
+                        <hc-section tone="wash" compact class="p-2 rounded-xl border-2 border-gray-500 flex">
+
+                            <hc-kicker>Jitter is</hc-kicker>
+                            <hc-heading class="font-tektur">
+                                <div class="text-white font-tektur font-bold justify-center flex">
+                                    <span>{jitter.toFixed(2)}</span>
+                                    <span class="text-sm">Mbit/s</span>
+                                </div>
+                            </hc-heading>
+                        </hc-section>
+                    </div>
+
+                    <hc-button class="p-3" onclick={start}>Rerun</hc-button>
+                {/if}
+            </div>
+        </main>
+        <footer class="flex justify-center items-center bg-[#0f1012] p-3 text-sm">
+            Ssspeed. All rights reserved.
+        </footer>
+    </hc-section>
 </div>
