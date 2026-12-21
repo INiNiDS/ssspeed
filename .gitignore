@@ -3,3 +3,5 @@
 ssspeed.db
 ssspeed.db-shm
 ssspeed.db-wal
+# it's not giving you anything cuz it's a way to ship on my aws instance that can't be done if you don't have exact same computer and instance as me
+frontend/ssspeed/scripts/deploy.sh
