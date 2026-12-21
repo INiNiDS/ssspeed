@@ -370,11 +370,6 @@
                     {fmtSpeed(value)}<span class="unit">Mbit/s</span>
                 </div>
             </div>
-            {#if isLive}
-                <span class="live-badge"><span class="live-dot"></span>testing</span>
-            {:else if value != null && !highlighted}
-                <span class="done-badge">done</span>
-            {/if}
         </div>
 
         <svg class="flask-svg" viewBox="0 0 120 150" role="img" aria-label="{title} flask">
@@ -439,11 +434,6 @@
                 <div class="kicker">{title}</div>
                 <div class="value font-tektur">{fmtMs(value)}<span class="unit">ms</span></div>
             </div>
-            {#if drivingVisuals}
-                <span class="live-badge"><span class="live-dot"></span>driving</span>
-            {:else if value != null}
-                <span class="done-badge">stopped</span>
-            {/if}
         </div>
 
         <div class="road" aria-hidden="true">
@@ -472,15 +462,21 @@
                     <path d="M6 25 H114" stroke="#111114" stroke-width="3.5" opacity=".85"/>
                     <rect class="brake" x="5" y="21" width="7" height="4" rx="2" fill="#6d0d14"/>
                     <rect x="108" y="21" width="7" height="4" rx="2" fill="#f1fa8c" opacity=".9"/>
-                    <g class="wheel" transform="translate(31 35)">
-                        <circle r="10" fill="#0a0a0b" stroke="#333338" stroke-width="2"/>
-                        <path d="M-8 0 H8 M0 -8 V8" stroke="#e10600" stroke-width="2.5"/>
-                        <circle r="2.6" fill="#e10600"/>
+                    <!-- Spin on the inner group: CSS transform would override the
+                         positioning translate on the outer one and detach the wheel. -->
+                    <g transform="translate(31 35)">
+                        <g class="wheel">
+                            <circle r="10" fill="#0a0a0b" stroke="#333338" stroke-width="2"/>
+                            <path d="M-8 0 H8 M0 -8 V8" stroke="#e10600" stroke-width="2.5"/>
+                            <circle r="2.6" fill="#e10600"/>
+                        </g>
                     </g>
-                    <g class="wheel" transform="translate(75 35)">
-                        <circle r="10" fill="#0a0a0b" stroke="#333338" stroke-width="2"/>
-                        <path d="M-8 0 H8 M0 -8 V8" stroke="#e10600" stroke-width="2.5"/>
-                        <circle r="2.6" fill="#e10600"/>
+                    <g transform="translate(75 35)">
+                        <g class="wheel">
+                            <circle r="10" fill="#0a0a0b" stroke="#333338" stroke-width="2"/>
+                            <path d="M-8 0 H8 M0 -8 V8" stroke="#e10600" stroke-width="2.5"/>
+                            <circle r="2.6" fill="#e10600"/>
+                        </g>
                     </g>
                 </svg>
             </div>
@@ -663,51 +659,6 @@
         margin-top: 0.35rem;
         font-size: 0.75rem;
         color: #9ca3af;
-    }
-
-    .live-badge,
-    .done-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        flex: none;
-        border-radius: 999px;
-        padding: 0.2rem 0.6rem;
-        font-size: 0.65rem;
-        font-weight: 700;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-    }
-
-    .live-badge {
-        color: #fecdd3;
-        background: rgba(225, 6, 0, 0.18);
-        border: 1px solid rgba(255, 59, 59, 0.5);
-    }
-
-    .done-badge {
-        color: #fca5a5;
-        background: rgba(0, 0, 0, 0.45);
-        border: 1px solid rgba(255, 59, 59, 0.3);
-    }
-
-    .live-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 999px;
-        background: #ff2233;
-        animation: pulse-dot 0.9s ease-in-out infinite;
-    }
-
-    @keyframes pulse-dot {
-        0%, 100% {
-            opacity: 1;
-            transform: scale(1);
-        }
-        50% {
-            opacity: 0.35;
-            transform: scale(0.7);
-        }
     }
 
     .flask-svg {
@@ -1028,7 +979,7 @@
     @media (prefers-reduced-motion: reduce) {
         .wave-move, .is-live .bubble, .is-driving .dashes, .is-looping .car-wrap,
         .is-driving .car-svg, .is-jittery.is-driving .car-svg, .is-driving .wheel,
-        .is-stopped .remaining, .live-dot, .needle-sweep, .needle-tremble, .gauge-wrap {
+        .is-stopped .remaining, .needle-sweep, .needle-tremble, .gauge-wrap {
             animation: none !important;
         }
         .cracks {

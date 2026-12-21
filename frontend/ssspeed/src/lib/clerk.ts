@@ -1,6 +1,6 @@
 import type { Clerk } from '@clerk/clerk-js';
 
-export const API_BASE = 'http://localhost:7645';
+export const API_BASE = 'https://ssspeed.ininids.in.rs';
 
 let clerk: Clerk | null = null;
 let initPromise: Promise<Clerk | null> | null = null;
