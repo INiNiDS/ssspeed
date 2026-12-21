@@ -1,0 +1,6 @@
+engineStrict: true
+allowBuilds:
+  esbuild: true
+
+overrides:
+  "@hackclub/tokens": "2.0.0"
